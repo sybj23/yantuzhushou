@@ -365,33 +365,37 @@
   }
 
   function editNote({ existing = null, parentId = "", anchor = null } = {}) {
-    const note = existing || { id: D.id(), title: anchor?.quote ? anchor.quote.slice(0, 42).replace(/\s+/g, " ") : "",
-      body: "", kind: anchor?.quote ? "annotation" : parentId ? "summary" : "reflection", anchor, createdAt: Date.now() };
+    const note = existing || { id: D.id(), body: "",
+      kind: anchor?.quote ? "annotation" : parentId ? "summary" : "reflection", anchor, createdAt: Date.now() };
     const selected = note.anchor;
     const { area, field, input, select, openModal } = api;
     const excerpt = selected ? '<div class="note-quote"><strong>关联原文 · 第 ' + selected.page + ' 页</strong>'
       + (selected.quote ? '<blockquote>' + V.e(selected.quote) + '</blockquote>' : '') + '</div>' : '';
     openModal(existing ? "编辑阅读笔记" : parentId ? "新建连接方块" : anchor?.quote ? "批注所选文字" : "新建阅读笔记",
       parentId ? "保存后，新方块会和当前方块相连。" : "所有阅读笔记都会出现在这篇论文的图谱中。",
-      excerpt + field("标题", input("title", note.title, 'required maxlength="160" autofocus placeholder="写一句简短的标题"'))
+      excerpt + (note.title ? field("标题（可选）", input("title", note.title, 'maxlength="160"')) : '')
       + field("类型", select("kind", Object.entries(Store.kinds), note.kind))
-      + field("笔记内容", area("body", note.body, 'rows="6" maxlength="20000" required placeholder="写下你的理解、感悟或总结…"'))
+      + field("笔记内容", area("body", note.body, 'rows="6" maxlength="20000" required autofocus placeholder="写下你的理解、感悟或总结…"'))
       + (!existing && !selected && state.tab === "read" ? '<label class="checkbox-row"><input type="checkbox" name="attach" value="yes"><span>关联 PDF 第 '
         + state.page + ' 页</span></label>' : ''),
       {
         wide: true,
         footer: existing ? P.button("remove-note", "删除笔记", "trash", "danger", existing.id) : "",
         submit: values => {
-          const title = readField(values, "title");
           const body = readField(values, "body");
           const kind = readField(values, "kind");
-          if (!title || !body) return api.showFormError("请填写笔记标题和内容。");
-          const updated = { ...note, title, body, kind, anchor: selected || (values.get("attach") ? { page: state.page, quote: "", rects: [] } : null) };
+          if (!body) return api.showFormError("请填写笔记内容。");
+          const updated = { ...note, body, kind, anchor: selected || (values.get("attach") ? { page: state.page, quote: "", rects: [] } : null) };
           submitPaper(paper => {
             if (existing) {
               const previous = paper.notes.find(row => row.id === existing.id);
               if (!previous) throw new Error("这条笔记已移除。");
-              Object.assign(previous, { title, body, kind });
+              Object.assign(previous, { body, kind });
+              if (values.has("title")) {
+                const title = readField(values, "title");
+                if (title) previous.title = title;
+                else delete previous.title;
+              }
               return;
             }
             const parent = parentId ? paper.notes.find(row => row.id === parentId) : null;
@@ -413,7 +417,7 @@
     const choices = paper.notes.filter(note => note.id !== id && !linked.has(note.id));
     if (!choices.length) return api.toast("没有可连接的已有方块，可以先新建一个。");
     api.openModal("连接已有方块", "选择从当前方块指向哪一个已有方块。",
-      api.field("目标方块", api.select("target", choices.map(note => [note.id, note.title]), choices[0].id)), {
+      api.field("目标方块", api.select("target", choices.map(note => [note.id, P.noteLabel(note)]), choices[0].id)), {
         submitLabel: "添加连接",
         submit: values => {
           const target = readField(values, "target");
@@ -430,7 +434,7 @@
   function removeNote(id) {
     const note = state.paper?.notes.find(row => row.id === id);
     if (!note) return;
-    api.confirm("删除阅读笔记", "将移除「" + note.title + "」及它的高亮和图谱连接。", "删除笔记", () => {
+    api.confirm("删除阅读笔记", "将移除「" + P.noteLabel(note) + "」及它的批注标记和图谱连接。", "删除笔记", () => {
       mutate(paper => {
         paper.notes = paper.notes.filter(row => row.id !== id);
         paper.links = paper.links.filter(link => link.from !== id && link.to !== id);
@@ -488,16 +492,17 @@
   }
 
   function noteMarkdown(paper) {
-    const titles = new Map(paper.notes.map(note => [note.id, note.title]));
+    const labels = new Map(paper.notes.map(note => [note.id, P.noteLabel(note)]));
     const lines = ["# " + paper.title, "",
       [paper.authors, paper.year, paper.link].filter(Boolean).join(" · "), "",
       "## 关键结论", paper.conclusion, "", "## 证据位置", paper.evidence, "", "## 读后疑问", paper.questions, "", "## 阅读笔记", ""];
     for (const note of paper.notes) {
-      lines.push("### " + note.title, Store.kinds[note.kind] + (note.anchor ? " · 第 " + note.anchor.page + " 页" : ""), "");
+      const context = Store.kinds[note.kind] + (note.anchor ? " · 第 " + note.anchor.page + " 页" : "");
+      lines.push(...(note.title ? ["### " + note.title, context] : ["### " + context]), "");
       if (note.anchor?.quote) lines.push(...note.anchor.quote.split(/\r?\n/).map(line => "> " + line), "");
       lines.push(note.body, "");
     }
-    lines.push("## 图谱连接", ...paper.links.map(edge => "- " + titles.get(edge.from) + " → " + titles.get(edge.to)));
+    lines.push("## 图谱连接", ...paper.links.map(edge => "- " + labels.get(edge.from) + " → " + labels.get(edge.to)));
     return lines.join("\n");
   }
 

@@ -13,6 +13,7 @@
   const typeTag = note => V.tag(kinds[note.kind], tones[note.kind]);
   const meta = paper => [paper.authors, paper.year, paper.pageCount + " 页"].filter(Boolean).map(V.e).join(" · ");
   const preview = (text, length = 140) => text.length > length ? text.slice(0, length - 1) + "…" : text;
+  const noteLabel = note => note.title || preview(note.body.trim().replace(/\s+/g, " "), 40);
 
   function library(records, busy, error, fileProtocol) {
     const message = busy ? '<p class="paper-notice" role="status">正在读取并保存 PDF…</p>' : "";
@@ -48,7 +49,7 @@
       + '</div><div class="reading-note-list">' + (sorted.length ? sorted.map(note => '<article class="reading-note'
         + (note.id === state.active ? " active" : "") + '"><div class="reading-note-meta">' + typeTag(note)
         + (note.anchor ? '<span>第 ' + note.anchor.page + ' 页</span>' : '') + iconButton("edit-note", "编辑笔记", "pen", 'data-id="' + V.e(note.id) + '"')
-        + '</div><h3>' + V.e(note.title) + '</h3><p>' + V.e(preview(note.body)) + '</p>'
+        + '</div>' + (note.title ? '<h3>' + V.e(note.title) + '</h3>' : '') + '<p>' + V.e(preview(note.body)) + '</p>'
         + (note.anchor?.quote ? '<blockquote>' + V.e(preview(note.anchor.quote, 105)) + '</blockquote>' : '')
         + '<div class="button-row">' + (note.anchor ? button("source", "定位原文", "file", "compact", note.id) : '')
         + button("in-graph", "图谱中查看", "graph", "compact", note.id) + '</div></article>').join("")
@@ -144,7 +145,8 @@
       + typeTag(note) + (note.anchor ? '<small>第 ' + note.anchor.page + ' 页</small>' : '')
       + '<span class="node-grip" data-node-grip aria-hidden="true" title="拖动卡片">' + V.icon("grip") + '</span></div>'
       + '<button type="button" data-paper-action="select-node" data-id="' + V.e(note.id) + '" aria-pressed="' + (selected?.id === note.id)
-      + '"><strong>' + V.e(note.title) + '</strong><span>' + V.e(preview(note.body, 104)) + '</span></button></article>').join("");
+      + '">' + (note.title ? '<strong>' + V.e(note.title) + '</strong><span>' : '<span class="node-body">')
+      + V.e(preview(note.body, 104)) + '</span></button></article>').join("");
     const board = paper.notes.length ? '<div class="graph-scroll" data-graph-scroll><div class="graph-frame" style="width:' + Math.ceil(size.width * state.graphZoom)
       + 'px;height:' + Math.ceil(size.height * state.graphZoom) + 'px"><div class="graph-layer" style="width:' + size.width
       + 'px;height:' + size.height + 'px;transform:scale(' + state.graphZoom + ')"><svg class="graph-edges" viewBox="0 0 ' + size.width
@@ -165,9 +167,10 @@
   }
 
   function graphDetail(paper, note) {
-    const labels = new Map(paper.notes.map(node => [node.id, node.title]));
+    const labels = new Map(paper.notes.map(node => [node.id, noteLabel(node)]));
     const connected = paper.links.filter(link => link.to === note.id || link.from === note.id);
-    return '<div class="graph-detail">' + typeTag(note) + '<h3>' + V.e(note.title) + '</h3><p class="plain-text">' + V.e(note.body) + '</p>'
+    return '<div class="graph-detail">' + typeTag(note) + (note.title ? '<h3>' + V.e(note.title) + '</h3>' : '')
+      + '<p class="plain-text">' + V.e(note.body) + '</p>'
       + (note.anchor?.quote ? '<blockquote>' + V.e(note.anchor.quote) + '</blockquote>' : '')
       + (note.anchor ? '<div class="button-row">' + button("source", "回到原文第 " + note.anchor.page + " 页", "file", "compact", note.id) + '</div>' : '')
       + '<div class="graph-detail-buttons button-row">' + button("new-child", "新建连接方块", "plus", "primary", note.id)
@@ -181,5 +184,5 @@
       }).join("") + '</ul>' : '') + '</div>';
   }
 
-  window.YantuPaperViews = { N, button, library, header, notes, reader, card, graph, extent, edgeMarkup, position };
+  window.YantuPaperViews = { N, button, library, header, notes, reader, card, graph, extent, edgeMarkup, position, noteLabel };
 })();

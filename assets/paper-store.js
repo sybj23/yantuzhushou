@@ -130,10 +130,12 @@
     const ids = new Set();
     const notes = value.notes.map(note => {
       if (!note || !usableId(note.id) || ids.has(note.id) || !Object.hasOwn(kinds, note.kind)
-        || !str(note.title, 160).trim() || !str(note.body).trim()) throw new Error("备份含有无法识别的论文笔记。");
+        || !str(note.body).trim()) throw new Error("备份含有无法识别的论文笔记。");
       ids.add(note.id);
-      const item = { id: note.id, title: str(note.title, 160), body: str(note.body), kind: note.kind,
+      const item = { id: note.id, body: str(note.body), kind: note.kind,
         x: position(note.x), y: position(note.y), createdAt: positive(note.createdAt), anchor: null };
+      const title = str(note.title, 160);
+      if (title.trim()) item.title = title;
       const anchor = note.anchor;
       if (Number.isInteger(anchor?.page) && anchor.page >= 1 && anchor.page <= value.pageCount) {
         item.anchor = { page: anchor.page, quote: str(anchor.quote), rects: Array.isArray(anchor.rects)

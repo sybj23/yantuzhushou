@@ -53,8 +53,11 @@
 .pdf-caption { color: var(--subtle); padding: 9px 12px; font-size: .83rem; }
 .pdf-highlights, .pdf-stage .textLayer { position: absolute; inset: 0; }
 .pdf-highlights { pointer-events: none; }
-.pdf-highlight { position: absolute; background: #f9d86265; border-radius: 2px; }
-.pdf-highlight.active { background: #efc63f88; outline: 1px solid #b88424aa; }
+.pdf-highlight { position: absolute; }
+.pdf-highlight::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: 1px; background: #809c89;
+}
+.pdf-highlight.active::after { height: 2px; bottom: -2px; background: #537960; }
 
 /* The text layer uses PDF.js position and font variables to align selectable text with the canvas. */
 .pdf-stage .textLayer {
@@ -80,6 +83,7 @@
 .reading-note-meta { display: flex; align-items: center; gap: 7px; color: var(--subtle); font-size: .79rem; }
 .reading-note-meta .icon-button { margin-left: auto; }
 .reading-note h3 { font-size: .98rem; line-height: 1.4; margin: 4px 0 5px; overflow-wrap: anywhere; }
+.reading-note-meta + p { margin-top: 4px; }
 .reading-note p { color: #4c5c4f; font-size: .88rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reading-note .button-row { margin-top: 9px; }
 .reading-note blockquote, .graph-detail blockquote, .note-quote blockquote {
@@ -131,9 +135,11 @@
 .paper-node > button strong, .paper-node > button span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .paper-node > button strong { font-size: .91rem; -webkit-line-clamp: 1; }
 .paper-node > button span { margin-top: 4px; color: var(--subtle); -webkit-line-clamp: 2; font-size: .8rem; }
+.paper-node > button .node-body { margin-top: 2px; color: var(--ink); -webkit-line-clamp: 3; font-size: .89rem; }
 .graph-empty { padding: 23px 12px 40px; display: grid; justify-items: center; }
 .graph-detail { padding: 12px 14px 14px; }
 .graph-detail h3 { margin: 5px 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.graph-detail > .tag + .plain-text { margin-top: 6px; }
 .graph-detail h4 { margin: 13px 0 5px; font-size: .9rem; }
 .graph-detail .button-row { margin-top: 9px; }
 .graph-detail-buttons { border-top: 1px solid var(--line-soft); padding-top: 10px; }
