@@ -2,6 +2,8 @@
   "use strict";
 
   const settingsKey = "yantu.ai.v2";
+  const credentialKey = provider => "yantu.ai-credential.v1." + provider;
+  const validKey = value => typeof value === "string" && /^[\x21-\x7e]{1,500}$/.test(value);
   const presets = {
     gpt: {
       label: "GPT", account: "OpenAI 平台", model: "gpt-6.1-terra",
@@ -48,10 +50,12 @@
     const legacy = typeof old?.endpoint === "string" && old.endpoint && typeof old.model === "string" && old.model
       ? { endpoint: old.endpoint, model: old.model } : null;
     const saved = readJson(settingsKey);
-    const initial = { provider: "gpt", endpoint: "", model: "", key: "", legacy };
+    const initial = { provider: "gpt", endpoint: "", model: "", key: "", remember: false, legacy };
     if (typeof saved?.provider === "string" && Object.hasOwn(presets, saved.provider)) {
-      return { ...initial, provider: saved.provider, endpoint: typeof saved.endpoint === "string" ? saved.endpoint : "",
+      const settings = { ...initial, provider: saved.provider, endpoint: typeof saved.endpoint === "string" ? saved.endpoint : "",
         model: typeof saved.model === "string" ? saved.model : "" };
+      const key = rememberedKey(settings);
+      return { ...settings, key, remember: Boolean(key) };
     }
     if (legacy) {
       try {
@@ -63,8 +67,26 @@
     return initial;
   }
 
-  function write({ provider, endpoint, model }) {
+  function rememberedKey(settings) {
+    try {
+      const { provider, endpoint } = connection(settings);
+      const stored = readJson(credentialKey(provider));
+      return stored?.endpoint === endpoint && validKey(stored.key) ? stored.key : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function write(settings) {
+    const { provider, endpoint, model, key, remember } = settings;
+    const target = connection(settings).endpoint;
     localStorage.setItem(settingsKey, JSON.stringify({ provider, endpoint, model }));
+    if (key && remember) localStorage.setItem(credentialKey(provider), JSON.stringify({ endpoint: target, key }));
+    else if (rememberedKey(settings)) forgetKey(provider);
+  }
+
+  function forgetKey(provider) {
+    localStorage.removeItem(credentialKey(provider));
   }
 
   function connection({ provider, endpoint, model, key }) {
@@ -79,14 +101,17 @@
 
   function fromForm(values, current) {
     const field = name => String(values.get(name) || "").trim();
-    const settings = { provider: field("provider"), endpoint: field("endpoint"), model: field("model"), key: field("key") };
-    if (settings.key && !/^[\x21-\x7e]{1,500}$/.test(settings.key)) {
+    const settings = { provider: field("provider"), endpoint: field("endpoint"), model: field("model"),
+      key: field("key"), remember: values.has("remember-key") };
+    if (settings.key && !validKey(settings.key)) {
       throw new Error("请粘贴服务商提供的完整 API Key，检查是否有多余空格。");
     }
     const configured = connection(settings);
-    if (!settings.key && settings.provider === current.provider) {
-      if (configured.endpoint === connection(current).endpoint) settings.key = current.key;
+    if (!settings.key && settings.provider === current.provider && current.key && configured.endpoint === connection(current).endpoint) {
+      settings.key = current.key;
     }
+    if (!settings.key) settings.key = rememberedKey(settings);
+    settings.remember = Boolean(settings.key && settings.remember);
     return settings;
   }
 
@@ -134,5 +159,5 @@
     return choice.message.content;
   }
 
-  window.YantuAI = { presets, read, write, connection, fromForm, complete };
+  window.YantuAI = { presets, read, write, rememberedKey, forgetKey, connection, fromForm, complete };
 })();

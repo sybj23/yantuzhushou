@@ -602,7 +602,11 @@
     form.elements.endpoint.value = active ? ai.endpoint : "";
     form.elements.endpoint.placeholder = preset.endpoint;
     form.elements.key.value = "";
-    form.elements.key.placeholder = active && ai.key ? "已为当前页面设置 API Key" : "输入 " + preset.account + "的 API Key";
+    const remembered = A.rememberedKey({ provider, endpoint: form.elements.endpoint.value });
+    form.elements["remember-key"].checked = Boolean(remembered);
+    form.elements.key.placeholder = remembered ? "此浏览器已记住 API Key"
+      : active && ai.key ? "已为当前页面设置 API Key" : "输入 " + preset.account + "的 API Key";
+    form.querySelector('[data-action="clear-key"]').hidden = !active || !ai.key;
     modelStatus(form, "");
   }
 
@@ -624,9 +628,11 @@
       Object.assign(ai, next);
       try {
         A.write(ai);
-        toast(next.key ? "已启用 " + A.presets[next.provider].label : "已保存模型选择，请输入 API Key 以启用云端调用");
+        toast(next.key ? "已启用 " + A.presets[next.provider].label + (next.remember ? "，已在本浏览器记住 API Key" : "")
+          : "已保存模型选择，请输入 API Key 以启用云端调用");
       } catch {
-        toast("模型配置仅保留在当前页面");
+        ai.remember = Boolean(ai.key && A.rememberedKey(ai) === ai.key);
+        toast("浏览器未能保存本次设置，当前页面可继续使用");
       }
       render();
     } catch (error) {
@@ -714,12 +720,23 @@
     "export-backup": exportBackup,
     "import-backup": importBackup,
     "open-settings": () => { closeModal(); go("settings"); },
-    "clear-key": () => { ai.key = ""; render(); toast("已清除当前页面的 API 密钥"); },
+    "clear-key": () => {
+      ai.key = "";
+      ai.remember = false;
+      try {
+        A.forgetKey(ai.provider);
+        toast("已清除当前模型的 API Key");
+      } catch {
+        toast("当前页面已清除密钥，浏览器未能删除已保存的密钥");
+      }
+      render();
+    },
     "load-legacy-ai": () => {
       const form = document.getElementById("ai-settings");
       form.elements.endpoint.value = ai.legacy.endpoint;
       form.elements.model.value = ai.legacy.model;
       form.elements.key.value = "";
+      form.elements["remember-key"].checked = Boolean(A.rememberedKey({ provider: ai.provider, endpoint: ai.legacy.endpoint }));
       modelStatus(form, "请核对旧版接口地址，再填入该接口对应的 API Key。");
     },
     "add-demo": () => {

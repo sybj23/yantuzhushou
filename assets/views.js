@@ -278,8 +278,10 @@
       + '<form id="ai-settings" class="stack"><label class="field"><span>选择模型</span><select name="provider" aria-describedby="ai-default-model">'
       + choices + '</select><small id="ai-default-model">' + e("默认模型 · " + preset.model) + '</small></label>'
       + '<label class="field"><span>API Key</span><input name="key" type="password" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" '
-      + 'placeholder="' + e(ai.key ? "已为当前页面设置 API Key" : "输入 " + preset.account + "的 API Key") + '">'
-      + '<small>密钥只保留在当前页面，刷新后重新输入。测试连接只发送固定测试文本。</small></label>'
+      + 'placeholder="' + e(ai.remember ? "此浏览器已记住 API Key" : ai.key ? "已为当前页面设置 API Key" : "输入 " + preset.account + "的 API Key") + '">'
+      + '<small>测试连接只发送固定测试文本。</small></label>'
+      + '<label class="checkbox-row"><input type="checkbox" name="remember-key"' + (ai.remember ? ' checked' : '')
+      + '><span><strong>在此浏览器记住 API Key</strong><small>勾选后刷新仍可使用。JSON 备份不包含密钥。</small></span></label>'
       + '<details class="connection-details"' + (ai.endpoint || ai.model ? ' open' : '') + '><summary>高级设置</summary><div class="stack">'
       + '<label class="field"><span>自定义模型 ID（可选）</span><input name="model" maxlength="160" autocomplete="off" value="' + e(ai.model)
       + '" placeholder="' + e(preset.model) + '"></label>'
@@ -288,7 +290,7 @@
       + (ai.legacy ? '<div>' + button("load-legacy-ai", "填入旧版配置", "settings", "compact") + '</div>' : '') + '</div></details>'
       + '<div class="button-row"><button class="button primary" type="submit">' + icon("check") + '保存配置</button>'
       + '<button class="button secondary" type="submit" name="operation" value="test">' + icon("network") + '测试连接</button>'
-      + (ai.key ? button("clear-key", "清除密钥", "x") : '') + tag(ai.key ? "当前启用 " + preset.label : "本地模式", "green")
+      + button("clear-key", "清除密钥", "x", "secondary", ai.key ? "" : "hidden") + tag(ai.key ? "当前启用 " + preset.label : "本地模式", "green")
       + '</div><p id="ai-connection-result" class="connection-result" role="status" hidden></p></form></div>';
     return header("数据与设置", "备份工作台中的记录，也可以为需要的分析接入大模型。")
       + '<div class="dashboard-grid"><div class="dashboard-column">' + panel("数据备份", "shield", control)
