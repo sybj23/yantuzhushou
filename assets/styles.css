@@ -262,11 +262,6 @@ svg { width: 20px; height: 20px; display: block; flex: none; }
 .research-card dd { font-size: .925rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .research-card .panel-bottom { padding: 12px 0 0; }
 .weekly-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
-.bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 9px; padding: 0 18px 17px; text-align: center; }
-.bar-col { display: grid; justify-items: center; gap: 5px; color: var(--subtle); font-size: .85rem; }
-.bar-col small { white-space: nowrap; font-size: .75rem; }
-.bar-track { position: relative; width: min(28px, 90%); height: 83px; background: #edf1e9; border-radius: 6px; overflow: hidden; }
-.bar-track span { position: absolute; inset: auto 0 0; background: #7f9c75; border-radius: 5px; }
 .simple-list { padding: 0 17px 11px; }
 .simple-list > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--line-soft); padding: 9px 0; overflow-wrap: anywhere; }
 .simple-list small { white-space: nowrap; }

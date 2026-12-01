@@ -3,6 +3,7 @@
 
   const D = window.YantuData;
   const V = window.YantuView;
+  const Charts = window.YantuAnalytics;
   const X = window.YantuExport;
   const A = window.YantuAI;
   const Papers = window.YantuPapers;
@@ -24,6 +25,7 @@
   let meetingDraft = "";
   let exportingBackup = false;
   const reportDrafts = new Map();
+  const activity = { today: { metric: "habits", selected: "" }, weekly: { metric: "habits", selected: "" } };
   const ai = A.read();
 
   function locationView() {
@@ -37,11 +39,11 @@
   }
 
   const views = {
-    today: () => V.todayView(data, today),
+    today: () => V.todayView(data, today, activity.today),
     planner: () => V.plannerView(data, today, taskFilter),
     journal: () => V.journalView(data, journalId),
     research: () => V.researchView(data, researchFilter),
-    weekly: () => V.weeklyView(data, week, today, reportDrafts.get(week)),
+    weekly: () => V.weeklyView(data, week, today, reportDrafts.get(week), activity.weekly),
     settings: () => V.settingsView(data, ai, storageError)
   };
 
@@ -59,7 +61,7 @@
       if (link.dataset.nav === view) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
-    document.getElementById("demo-indicator").hidden = !V.hasDemo(data);
+    document.getElementById("demo-indicator").hidden = !D.hasDemo(data);
     document.getElementById("reminder-dot").hidden = !V.deadlines(data.tasks, today).length;
     document.getElementById("storage-note").textContent = storageError || "记录保存在此设备";
     updateClock();
@@ -339,7 +341,7 @@
 
   function checkReminders() {
     const now = new Date();
-    const due = data.tasks.filter(entry => !entry.completed && !entry.id.startsWith("demo-") && entry.dueDate && entry.time
+    const due = data.tasks.filter(entry => !entry.completed && !D.isDemoId(entry.id) && entry.dueDate && entry.time
       && entry.reminded !== entry.dueDate + "T" + entry.time && new Date(entry.dueDate + "T" + entry.time) <= now);
     if (!due.length) return;
     save(draft => {
@@ -653,6 +655,18 @@
       if (entry.checks.includes(today)) entry.checks = entry.checks.filter(date => date !== today);
       else entry.checks.push(today);
     }),
+    "activity-metric": (_, metric) => {
+      const current = activity[locationView()];
+      if (!current || !Object.hasOwn(Charts.metrics, metric)) return;
+      current.metric = metric;
+      render(true);
+    },
+    "activity-day": (_, day) => {
+      const chart = main.querySelector(".activity-chart");
+      if (!chart) return;
+      activity[locationView()].selected = day;
+      Charts.selectDay(chart, day);
+    },
     "archive-habit": key => confirm("归档习惯", "归档后会从每日打卡列表移除，过往的打卡日期仍可在历史中查看。", "归档", () => {
       save(draft => {
         const entry = draft.habits.find(row => row.id === key);
@@ -708,12 +722,12 @@
       form.elements.key.value = "";
       modelStatus(form, "请核对旧版接口地址，再填入该接口对应的 API Key。");
     },
-    "clear-demo": () => confirm("清除示例数据", "仅清除预置任务、习惯、日记和科研条目。你新建的内容会保留。", "清除示例", () => {
-      save(draft => {
-        const sample = entry => /^demo-[thjr]\d+$/.test(entry.id);
-        for (const name of ["tasks", "habits", "journals", "research"]) draft[name] = draft[name].filter(entry => !sample(entry));
-        if (draft.focus && sample({ id: draft.focus.taskId })) draft.focus = null;
-      }, "示例数据已清除");
+    "add-demo": () => {
+      if (D.hasDemo(data)) return;
+      save(draft => Object.assign(draft, D.merge(draft, D.demo(today))), "已添加样例数据，可在今日概览查看趋势");
+    },
+    "clear-demo": () => confirm("清除样例数据", "这会清除示例任务、习惯、日记、科研条目和专注记录。你新建的内容会保留。", "清除样例", () => {
+      save(D.clearDemo, "样例数据已清除");
     })
   };
 

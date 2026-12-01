@@ -6,6 +6,7 @@
   const researchTypes = ["论文阅读", "实验进展", "组会记录"];
   const statuses = ["待开始", "进行中", "已完成"];
   const moods = ["愉快", "平静", "复杂", "疲惫", "焦虑"];
+  const demoCollections = ["tasks", "habits", "journals", "research", "sessions"];
   const categories = {
     科研: "lavender", 课程: "blue", 生活: "green", 组会: "amber",
     论文阅读: "lavender", 实验进展: "green", 组会记录: "amber",
@@ -40,6 +41,14 @@
     return { id: id(), title: "", category: "生活", dueDate: date, time: "", notes: "", created: date, completed: "", reminded: "", ...values };
   }
 
+  const isDemoId = value => /^demo-[thjrs]\d+$/.test(value);
+  const hasDemo = data => demoCollections.some(key => data[key].some(entry => isDemoId(entry.id)));
+
+  function clearDemo(data) {
+    for (const key of demoCollections) data[key] = data[key].filter(entry => !isDemoId(entry.id));
+    if (data.focus && isDemoId(data.focus.taskId)) data.focus = null;
+  }
+
   function demo(today = localDate()) {
     const past = shift(today, -1);
     const data = empty();
@@ -52,11 +61,24 @@
       task({ id: "demo-t6", title: "提交人工智能基础作业", category: "课程", dueDate: shift(today, 4), time: "23:59" }, today),
       task({ id: "demo-t7", title: "完成实验对照组复跑", category: "科研", dueDate: shift(today, 6) }, today)
     ];
-    data.habits = [
-      { id: "demo-h1", title: "吃一份水果", icon: "apple", created: shift(today, -6), archived: "", checks: [shift(today, -3), past, today] },
-      { id: "demo-h2", title: "运动 30 分钟", icon: "activity", created: shift(today, -6), archived: "", checks: [shift(today, -3), shift(today, -2)] },
-      { id: "demo-h3", title: "阅读 20 分钟", icon: "book", created: shift(today, -6), archived: "", checks: [shift(today, -3), past] }
+    const pastTasks = [
+      ["阅读实验设计章节", "科研", -6], ["整理本周授课笔记", "课程", -5], ["汇总组会修改意见", "组会", -4],
+      ["更新参考文献清单", "科研", -4], ["检查实验数据格式", "科研", -2], ["完成课程阅读作业", "课程", -1],
+      ["整理下周要读的论文", "科研", -1]
     ];
+    data.tasks.push(...pastTasks.map(([title, category, daysAgo], i) => {
+      const date = shift(today, daysAgo);
+      return task({ id: "demo-t" + (8 + i), title, category, completed: date }, date);
+    }));
+    data.habits = [
+      { id: "demo-h1", title: "吃一份水果", icon: "apple", created: shift(today, -6), archived: "", checks: [-6, -5, -3, -2, -1, 0].map(day => shift(today, day)) },
+      { id: "demo-h2", title: "运动 30 分钟", icon: "activity", created: shift(today, -6), archived: "", checks: [-6, -3, -1].map(day => shift(today, day)) },
+      { id: "demo-h3", title: "阅读 20 分钟", icon: "book", created: shift(today, -6), archived: "", checks: [-5, -4, -3, -1].map(day => shift(today, day)) }
+    ];
+    data.sessions = [[-6, 24], [-5, 42], [-4, 30], [-2, 52], [-1, 35], [0, 20]].map(([day, minutes], i) => ({
+      id: "demo-s" + (i + 1), taskId: data.tasks.find(entry => entry.completed === shift(today, day)).id,
+      date: shift(today, day), seconds: minutes * 60
+    }));
     data.journals = [
       { id: "demo-j1", title: "实验有了一点新进展", date: today, mood: "平静", body: "上午跑出了比昨天稳定的结果，终于松了一口气。写实验记录时又发现一个参数还需要进一步验证，心里有些着急。下午和同门聊了聊，决定明天优先复跑对照组。晚饭后走了十几分钟，整个人放松了不少。", analysis: null },
       { id: "demo-j2", title: "给自己留半小时", date: past, mood: "愉快", body: "今天在图书馆读完了一篇论文的实验部分，感觉很有成就感。回宿舍的路上特意绕去操场，留了半小时散步。", analysis: null }
@@ -139,7 +161,7 @@
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) return { data: normalize(JSON.parse(raw)), error: "" };
-      const data = demo();
+      const data = empty();
       localStorage.setItem(storageKey, JSON.stringify(data));
       return { data, error: "" };
     } catch {
@@ -221,5 +243,5 @@
   }
 
   window.YantuData = { taskCategories, researchTypes, statuses, moods, categories, localDate, asDate, shift, monday, shortDate,
-    daysUntil, id, empty, demo, normalize, merge, read, write, task, weekSnapshot, localReflection, localReport, localMeeting };
+    daysUntil, id, empty, demo, isDemoId, hasDemo, clearDemo, normalize, merge, read, write, task, weekSnapshot, localReflection, localReport, localMeeting };
 })();

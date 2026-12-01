@@ -120,12 +120,14 @@
   }
 
   function stat(label, value, denominator, symbol, tone, foot, destination) {
-    return '<a class="stat-card" href="#' + destination + '">' + badge(symbol, tone) + '<div class="stat-label">' + e(label)
+    const fraction = denominator > 0 ? Math.min(100, value / denominator * 100) : 0;
+    const ring = denominator === null ? '' : '<span class="stat-ring" style="--stat-ring-target:' + fraction + '%" aria-hidden="true"></span>';
+    return '<a class="stat-card' + (ring ? ' with-ring' : '') + '" href="#' + destination + '">' + badge(symbol, tone) + '<div class="stat-label">' + e(label)
       + '</div><div class="stat-value">' + e(value) + (denominator === null ? "" : '<span> / ' + e(denominator) + '</span>')
-      + '</div><div class="stat-foot">' + e(foot) + '</div></a>';
+      + '</div>' + ring + '<div class="stat-foot">' + e(foot) + '</div></a>';
   }
 
-  function todayView(data, today) {
+  function todayView(data, today, activity) {
     const daily = dayTasks(data.tasks, today);
     const completed = daily.filter(entry => entry.completed).length;
     const habits = data.habits.filter(entry => !entry.archived);
@@ -153,7 +155,11 @@
       : empty("今天还没有安排任务。", "list");
     const habitContent = habits.length ? '<div class="habit-list">' + habits.slice(0, 5).map(entry => habitRow(entry, today, false)).join("") + '</div>'
       : empty("添加一个习惯，开始每天打卡。", "target");
+    const chart = window.YantuAnalytics;
+    const start = D.shift(today, -6);
     return header("今日概览", "把待办、习惯与科研进展放在一个地方。", date) + hero + stats
+      + '<div class="analytics-grid">' + chart.trend(data, start, today, { title: "近 7 天活动", ...activity })
+      + chart.habitCalendar(data.habits, start, today) + '</div>'
       + '<div class="dashboard-grid"><div class="dashboard-column">' + panel("今日任务", "list", taskContent, upperLink("planner", "查看全部"))
       + panel("临近截止", "calendar", deadlineRows(due.slice(0, 4), today), upperLink("planner", "查看规划"), "blue", "未来 7 天及已逾期事项")
       + '</div><div class="dashboard-column">' + panel("每日习惯", "target", habitContent, button("new-habit", "添加", "plus", "compact"), "amber", "分日记录你的打卡")
@@ -230,17 +236,13 @@
         : '<div class="panel">' + empty("此类别还没有科研记录。", "flask") + '</div>');
   }
 
-  function weeklyView(data, week, today, draft) {
+  function weeklyView(data, week, today, draft, activity) {
     const snapshot = D.weekSnapshot(data, week);
     const report = data.reports.find(entry => entry.week === week);
     const habitCount = snapshot.habits.reduce((sum, entry) => sum + entry.dates.length, 0);
-    const counts = Array.from({ length: 7 }, (_, i) => snapshot.habits.filter(entry => entry.dates.includes(D.shift(week, i))).length);
-    const top = Math.max(1, ...counts);
     const label = D.shortDate(week) + " – " + D.shortDate(snapshot.end) + (D.monday(today) === week ? " · 本周" : "");
     const selection = '<div class="week-switch">' + rowButton("previous-week", "上一周", "left", week)
       + '<strong>' + e(label) + '</strong>' + rowButton("next-week", "下一周", "chevron", week) + '</div>';
-    const bars = '<div class="bars">' + counts.map((value, i) => '<div class="bar-col"><strong>' + value
-      + '</strong><span class="bar-track"><span style="height:' + Math.max(3, value / top * 100) + '%"></span></span><small>周' + "一二三四五六日"[i] + '</small></div>').join("") + '</div>';
     const summary = report ? '<div class="report-content"><form id="report-form"><label class="field"><span class="sr-only">周报正文</span>'
       + '<textarea name="body" rows="10" maxlength="20000" required>\n' + e(draft ?? report.body) + '</textarea></label><div class="button-row">'
       + '<button type="submit" class="button primary">' + icon("check") + '保存修改</button>'
@@ -254,13 +256,18 @@
       + stat("科研记录", snapshot.research.length, null, "flask", "lavender", "本周记录数", "research")
       + stat("专注时长", Math.floor(snapshot.focus / 60) + " 分钟", null, "clock", "blue", "来自专注计时", "planner") + '</div>'
       + '<div class="dashboard-grid weekly-grid"><div class="dashboard-column">' + panel("可编辑周报", "sparkle", summary, button("generate-report", report ? "重新生成" : "生成周报", "sparkle", "soft"))
-      + '</div><div class="dashboard-column">' + panel("习惯打卡趋势", "chart", bars, "", "amber", "按本周每天的打卡次数统计")
+      + '</div><div class="dashboard-column">' + window.YantuAnalytics.trend(data, week, today, { title: "每周活动", compact: true, ...activity })
       + panel("本周日记", "book", snapshot.journals.length ? '<div class="simple-list">' + snapshot.journals.map(entry => '<div><span>' + e(entry.title)
         + '</span><small>' + e(D.shortDate(entry.date)) + '</small></div>').join("") + '</div>' : empty("本周没有日记记录。", "book"), "", "blue") + '</div></div>';
   }
 
   function settingsView(data, ai, storageError) {
     const count = data.tasks.length + data.habits.length + data.journals.length + data.research.length + data.reports.length;
+    const demo = D.hasDemo(data);
+    const demoContent = '<div class="settings-body"><p>' + (demo ? "已加载样例。清除时会保留你自己创建的记录。"
+      : "加载一组示例任务、习惯、专注记录、日记和科研条目，体验仪表盘与周报。") + '</p>'
+      + '<div class="button-row sample-actions">' + button("add-demo", "添加样例数据", "plus", "primary", demo ? "disabled" : "")
+      + (demo ? button("clear-demo", "清除样例数据", "trash", "danger") : "") + '</div></div>';
     const control = '<div class="settings-body"><p>完整备份包含工作台记录、导入的论文 PDF、阅读笔记和图谱。导入时可合并新记录，也可从备份恢复整个工作台。</p>'
       + '<div class="button-row">' + button("export-backup", "导出 JSON", "download", "primary") + button("import-backup", "导入 JSON", "upload")
       + '</div><div class="meta-line">' + icon("shield") + (storageError ? e(storageError) : '浏览器本地存储 · 当前 ' + count + ' 条主要记录') + '</div></div>';
@@ -285,15 +292,10 @@
       + '</div><p id="ai-connection-result" class="connection-result" role="status" hidden></p></form></div>';
     return header("数据与设置", "备份工作台中的记录，也可以为需要的分析接入大模型。")
       + '<div class="dashboard-grid"><div class="dashboard-column">' + panel("数据备份", "shield", control)
-      + (hasDemo(data) ? panel("示例数据", "book", '<div class="settings-body"><p>可以清除预置示例，保留你新建的记录。</p>'
-        + button("clear-demo", "清除示例数据", "trash", "danger") + '</div>', "", "amber") : '') + '</div><div class="dashboard-column">'
+      + panel("样例数据", "book", demoContent, "", "amber") + '</div><div class="dashboard-column">'
       + panel("大模型连接", "sparkle", configuration, "", "lavender", "兼容 Chat Completions 接口") + '</div></div>';
   }
 
-  function hasDemo(data) {
-    return ["tasks", "habits", "journals", "research"].some(key => data[key].some(entry => /^demo-[thjr]\d+$/.test(entry.id)));
-  }
-
   window.YantuView = { labels, e, icon, button, rowButton, tag, badge, empty, safeText, actionId, dueLabel, deadlines, deadlineRows,
-    todayView, plannerView, journalView, researchView, weeklyView, settingsView, hasDemo };
+    todayView, plannerView, journalView, researchView, weeklyView, settingsView };
 })();
