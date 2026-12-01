@@ -12,6 +12,7 @@
   let root;
   let records = [];
   let libraryError = "";
+  let libraryVersion = 0;
   let importing = false;
   let browserSession;
   let painter;
@@ -107,19 +108,29 @@
   }
 
   async function refreshLibrary() {
+    const version = libraryVersion;
     try {
-      records = (await Store.list()).sort((a, b) => b.updatedAt - a.updatedAt);
+      const current = await Store.list();
+      if (version !== libraryVersion) return;
+      records = current.sort((a, b) => b.updatedAt - a.updatedAt);
       libraryError = "";
     } catch (error) {
+      if (version !== libraryVersion) return;
       libraryError = message(error, "无法读取本地论文库。");
     }
     if (root && !state.paper) render();
   }
 
   function refreshAfterBackup() {
+    libraryVersion++;
     releasePdf();
     state.paper = null;
-    if (root) refreshLibrary();
+    records = [];
+    libraryError = "";
+    if (root) {
+      render();
+      refreshLibrary();
+    }
   }
 
   function render(keepPdfPosition = true) {
@@ -158,8 +169,10 @@
   }
 
   async function openPaper(id) {
+    const version = libraryVersion;
     try {
       const paper = await Store.read(id);
+      if (version !== libraryVersion) return;
       if (!paper) throw new Error("找不到这篇论文。");
       if (root) startPaper(paper);
     } catch (error) {
@@ -169,11 +182,13 @@
 
   async function importFile(file) {
     if (importing) return;
+    const version = libraryVersion;
     importing = true;
     render();
     try {
       if (!(await Store.isPdf(file))) throw new Error("请选择一个有效的 PDF 文件。");
       const metadata = await Pdf.inspect(file);
+      if (version !== libraryVersion) return;
       const fallback = file.name.replace(/\.pdf$/i, "").trim() || "未命名论文";
       const paper = {
         id: D.id(), title: String(metadata.title).trim().slice(0, 200) || fallback.slice(0, 200),
@@ -182,10 +197,11 @@
         createdAt: Date.now(), updatedAt: Date.now(), notes: [], links: []
       };
       await Store.add(paper, file);
+      if (version !== libraryVersion) return;
       if (root) startPaper(paper);
       api.toast("PDF 已保存在本地论文库");
     } catch (error) {
-      api.toast(message(error, "无法导入 PDF。"));
+      if (version === libraryVersion) api.toast(message(error, "无法导入 PDF。"));
     } finally {
       importing = false;
       if (root && !state.paper) render();

@@ -24,6 +24,7 @@
   let modalTrigger;
   let meetingDraft = "";
   let exportingBackup = false;
+  let clearingLocalData = false;
   const reportDrafts = new Map();
   const activity = { today: { metric: "habits", selected: "" }, weekly: { metric: "habits", selected: "" } };
   const ai = A.read();
@@ -109,14 +110,14 @@
     return data[list].find(row => row.id === key);
   }
 
-  function openModal(title, subtitle, content, { submit, submitLabel = "保存", footer = "", wide = false } = {}) {
+  function openModal(title, subtitle, content, { submit, submitLabel = "保存", footer = "", wide = false, danger = false } = {}) {
     modalSubmit = submit;
     dialog.classList.toggle("wide", wide);
     dialog.innerHTML = '<div class="dialog-head"><div><h2 id="dialog-title">' + V.e(title) + '</h2>'
       + (subtitle ? '<p>' + V.e(subtitle) + '</p>' : '') + '</div><button type="button" class="icon-button" data-action="close" aria-label="关闭">'
       + V.icon("x") + '</button></div><form id="modal-form"><div class="dialog-body">' + content + '</div>'
       + '<div class="dialog-footer">' + footer + '<div class="dialog-actions">' + V.button("close", submit ? "取消" : "关闭")
-      + (submit ? '<button class="button primary" type="submit">' + V.e(submitLabel) + '</button>' : '')
+      + (submit ? '<button class="button ' + (danger ? 'danger' : 'primary') + '" type="submit">' + V.e(submitLabel) + '</button>' : '')
       + '</div></div></form>';
     if (!dialog.open) {
       modalTrigger = document.activeElement;
@@ -128,8 +129,12 @@
   }
 
   function closeModal() {
-    if (dialog.open) dialog.close();
+    if (dialog.open && !clearingLocalData) dialog.close();
   }
+
+  dialog.addEventListener("cancel", event => {
+    if (clearingLocalData) event.preventDefault();
+  });
 
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
@@ -537,6 +542,60 @@
     }
   }
 
+  function resetWorkbenchState() {
+    data = D.empty();
+    storageError = "";
+    journalId = "";
+    meetingDraft = "";
+    reportDrafts.clear();
+    taskFilter = "全部任务";
+    researchFilter = "全部记录";
+    week = D.monday(today);
+    for (const chart of Object.values(activity)) Object.assign(chart, { metric: "habits", selected: "" });
+  }
+
+  function confirmClearLocalData() {
+    openModal("清除本地数据", "此操作无法撤销。",
+      '<p class="confirm-copy">将删除此浏览器中保留的工作台记录与样例、论文 PDF 与笔记图谱，以及模型配置和已保存的 API Key。</p>'
+      + '<p class="dialog-note">如需保留工作台记录和论文，请先返回「数据备份」导出 JSON。</p>', {
+        submitLabel: "确认清除",
+        danger: true,
+        submit: async () => {
+          if (clearingLocalData) return;
+          clearingLocalData = true;
+          const controls = [...dialog.querySelectorAll("button")];
+          controls.forEach(button => { button.disabled = true; });
+          dialog.setAttribute("aria-busy", "true");
+          Papers.refreshAfterBackup();
+          const failures = [];
+          const steps = [
+            ["论文库", () => PaperStore.importBackup([], true)],
+            ["模型设置与密钥", A.clearStorage],
+            ["工作台记录", () => { D.clearStorage(); resetWorkbenchState(); }]
+          ];
+          try {
+            for (const [label, clear] of steps) {
+              try { await clear(); }
+              catch { failures.push(label); }
+            }
+            Object.assign(ai, A.read());
+            Papers.refreshAfterBackup();
+            render(true);
+          } finally {
+            clearingLocalData = false;
+            dialog.removeAttribute("aria-busy");
+            controls.forEach(button => { button.disabled = false; });
+          }
+          if (failures.length) {
+            showFormError("未能清除" + failures.join("、") + "，可以重试。");
+            return;
+          }
+          closeModal();
+          toast("已清除本地数据");
+        }
+      });
+  }
+
   function importBackup() {
     const chooser = document.createElement("input");
     chooser.type = "file";
@@ -548,6 +607,7 @@
         const raw = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
         const imported = D.normalize(raw);
         const papers = await PaperStore.decodeBackup(raw.papers);
+        if (clearingLocalData) return;
         openModal("导入备份", "选择如何处理此浏览器中现有的记录。",
           '<label class="checkbox-row"><input type="radio" name="mode" value="merge" checked><span><strong>合并新记录</strong>'
           + '<small>遇到相同记录时保留此浏览器的版本。</small></span></label>'
@@ -719,6 +779,7 @@
     },
     "export-backup": exportBackup,
     "import-backup": importBackup,
+    "clear-local-data": confirmClearLocalData,
     "open-settings": () => { closeModal(); go("settings"); },
     "clear-key": () => {
       ai.key = "";
@@ -792,7 +853,15 @@
     main.focus({ preventScroll: true });
   });
   window.addEventListener("storage", (event) => {
-    if (event.key !== "yantu.workbench.v1" || !event.newValue) return;
+    if (event.key !== D.storageKey) return;
+    if (event.newValue === null) {
+      resetWorkbenchState();
+      Object.assign(ai, A.read());
+      Papers.refreshAfterBackup();
+      closeModal();
+      render(true);
+      return;
+    }
     try {
       data = D.normalize(JSON.parse(event.newValue));
       storageError = "";

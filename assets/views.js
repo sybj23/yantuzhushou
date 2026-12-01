@@ -271,6 +271,8 @@
     const control = '<div class="settings-body"><p>完整备份包含工作台记录、导入的论文 PDF、阅读笔记和图谱。导入时可合并新记录，也可从备份恢复整个工作台。</p>'
       + '<div class="button-row">' + button("export-backup", "导出 JSON", "download", "primary") + button("import-backup", "导入 JSON", "upload")
       + '</div><div class="meta-line">' + icon("shield") + (storageError ? e(storageError) : '浏览器本地存储 · 当前 ' + count + ' 条主要记录') + '</div></div>';
+    const reset = '<div class="settings-body"><p>删除此浏览器里的工作台记录、论文库和模型设置。</p>'
+      + button("clear-local-data", "清除本地数据", "trash", "danger") + '</div>';
     const preset = A.presets[ai.provider];
     const choices = Object.entries(A.presets).map(([id, value]) => '<option value="' + id + '"'
       + (id === ai.provider ? ' selected' : '') + '>' + e(value.label) + '</option>').join("");
@@ -294,7 +296,7 @@
       + '</div><p id="ai-connection-result" class="connection-result" role="status" hidden></p></form></div>';
     return header("数据与设置", "备份工作台中的记录，也可以为需要的分析接入大模型。")
       + '<div class="dashboard-grid"><div class="dashboard-column">' + panel("数据备份", "shield", control)
-      + panel("样例数据", "book", demoContent, "", "amber") + '</div><div class="dashboard-column">'
+      + panel("样例数据", "book", demoContent, "", "amber") + panel("重置工作台", "trash", reset, "", "rose") + '</div><div class="dashboard-column">'
       + panel("大模型连接", "sparkle", configuration, "", "lavender", "兼容 Chat Completions 接口") + '</div></div>';
   }
 

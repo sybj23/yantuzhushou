@@ -2,6 +2,7 @@
   "use strict";
 
   const settingsKey = "yantu.ai.v2";
+  const legacyKey = "yantu.ai.v1";
   const credentialKey = provider => "yantu.ai-credential.v1." + provider;
   const validKey = value => typeof value === "string" && /^[\x21-\x7e]{1,500}$/.test(value);
   const presets = {
@@ -46,7 +47,7 @@
   }
 
   function read() {
-    const old = readJson("yantu.ai.v1");
+    const old = readJson(legacyKey);
     const legacy = typeof old?.endpoint === "string" && old.endpoint && typeof old.model === "string" && old.model
       ? { endpoint: old.endpoint, model: old.model } : null;
     const saved = readJson(settingsKey);
@@ -87,6 +88,12 @@
 
   function forgetKey(provider) {
     localStorage.removeItem(credentialKey(provider));
+  }
+
+  function clearStorage() {
+    for (const provider of Object.keys(presets)) forgetKey(provider);
+    localStorage.removeItem(settingsKey);
+    localStorage.removeItem(legacyKey);
   }
 
   function connection({ provider, endpoint, model, key }) {
@@ -159,5 +166,5 @@
     return choice.message.content;
   }
 
-  window.YantuAI = { presets, read, write, rememberedKey, forgetKey, connection, fromForm, complete };
+  window.YantuAI = { presets, read, write, rememberedKey, forgetKey, clearStorage, connection, fromForm, complete };
 })();

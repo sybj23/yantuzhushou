@@ -173,6 +173,10 @@
     localStorage.setItem(storageKey, JSON.stringify(data));
   }
 
+  function clearStorage() {
+    localStorage.removeItem(storageKey);
+  }
+
   function weekSnapshot(data, week) {
     const end = shift(week, 6);
     const within = (date) => date && date >= week && date <= end;
@@ -242,6 +246,7 @@
       : "没有找到带行动关键词的句子。可以在笔记里补充明确的下一步，再试一次。", suggestions: [...new Set(suggestions)].slice(0, 8) };
   }
 
-  window.YantuData = { taskCategories, researchTypes, statuses, moods, categories, localDate, asDate, shift, monday, shortDate,
-    daysUntil, id, empty, demo, isDemoId, hasDemo, clearDemo, normalize, merge, read, write, task, weekSnapshot, localReflection, localReport, localMeeting };
+  window.YantuData = { storageKey, taskCategories, researchTypes, statuses, moods, categories, localDate, asDate, shift, monday, shortDate,
+    daysUntil, id, empty, demo, isDemoId, hasDemo, clearDemo, normalize, merge, read, write, clearStorage, task, weekSnapshot,
+    localReflection, localReport, localMeeting };
 })();
