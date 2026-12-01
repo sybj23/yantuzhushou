@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta name="description" content="研途助手，整理每日任务、记录科研进展、书写日记与回顾每一周。">
+  <title>研途助手 · 研究生个人工作台</title>
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/styles.css">
+  <link rel="stylesheet" href="./assets/papers.css">
+  <script src="./assets/data.js" defer></script>
+  <script src="./assets/export.js" defer></script>
+  <script src="./assets/ai.js" defer></script>
+  <script src="./assets/views.js" defer></script>
+  <script src="./assets/paper-store.js" defer></script>
+  <script src="./assets/pdf-reader.js" defer></script>
+  <script src="./assets/paper-views.js" defer></script>
+  <script src="./assets/papers.js" defer></script>
+  <script src="./assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主内容</a>
+  <aside class="sidebar" aria-label="工作台导航">
+    <a class="brand" href="#today">
+      <span class="brand-icon" data-icon="brand" aria-hidden="true"></span>
+      <span><strong>研途助手</strong><small>研究生个人工作台</small></span>
+    </a>
+    <nav class="navigation" aria-label="主导航">
+      <span class="nav-caption">我的工作台</span>
+      <a href="#today" data-nav="today" aria-label="今日概览"><span data-icon="home"></span><span class="nav-label">今日概览</span><span class="nav-short">今天</span></a>
+      <a href="#planner" data-nav="planner" aria-label="日常规划"><span data-icon="list"></span><span class="nav-label">日常规划</span><span class="nav-short">规划</span></a>
+      <a href="#journal" data-nav="journal" aria-label="心情日记"><span data-icon="book"></span><span class="nav-label">心情日记</span><span class="nav-short">日记</span></a>
+      <a href="#research" data-nav="research" aria-label="科研工作台"><span data-icon="flask"></span><span class="nav-label">科研工作台</span><span class="nav-short">科研</span></a>
+      <a href="#papers" data-nav="papers" aria-label="论文阅读"><span data-icon="file"></span><span class="nav-label">论文阅读</span><span class="nav-short">论文</span></a>
+      <a href="#weekly" data-nav="weekly" aria-label="每周复盘"><span data-icon="chart"></span><span class="nav-label">每周复盘</span><span class="nav-short">复盘</span></a>
+    </nav>
+    <div class="side-bottom">
+      <a href="#settings" data-nav="settings"><span data-icon="settings"></span>数据与设置</a>
+      <div class="storage-status"><span data-icon="shield"></span><div><strong>浏览器本地存储</strong><small id="storage-note">记录保存在此设备</small></div></div>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumbs"><span data-icon="panel"></span><span>工作台</span><span class="separator">/</span><strong id="breadcrumb">今日概览</strong></div>
+      <div class="top-actions">
+        <a id="demo-indicator" class="demo-indicator" href="#settings" hidden><i></i>示例数据</a>
+        <button type="button" class="icon-button notifications" data-action="reminders" aria-label="截止提醒" title="截止提醒"><span data-icon="bell"></span><i id="reminder-dot" hidden></i></button>
+        <a class="profile" href="#settings" aria-label="数据与设置" title="数据与设置">研</a>
+      </div>
+    </header>
+    <main id="main" class="main-wrap" tabindex="-1"></main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <noscript>请启用 JavaScript 以使用研途助手。</noscript>
+</body>
+</html>
